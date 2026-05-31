@@ -1,0 +1,13 @@
+.DS_Store
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+MRI_protocol_summary.pdf
+metadata.json
+
+# Keep the generated distributable fixtures; ignore unrelated local DICOM data.
+test_data/*
+!test_data/README.md
+!test_data/synthetic_mri/
+!test_data/synthetic_mri/**

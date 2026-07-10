@@ -20,6 +20,7 @@ dev = ["pytest>=7"]
 
 [project.scripts]
 DICOMprotoPrint = "dicomprotoprint.cli:main"
+protocolprinter = "dicomprotoprint.launcher:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

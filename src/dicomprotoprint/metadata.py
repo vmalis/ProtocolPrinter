@@ -199,6 +199,7 @@ def extract_study_info(
 
     fields = {
         "Patient ID": _display(_first(headers, "PatientID")),
+        "Study UID (0020,000D)": _display(_first(headers, "StudyInstanceUID")),
         "Patient Name": _display(_first(headers, "PatientName")) if include_phi else PHI_HIDDEN,
         "Study Date": _format_date(_first(headers, "StudyDate")),
         "Study Time": _format_time(_first(headers, "StudyTime")),
@@ -215,7 +216,6 @@ def extract_study_info(
             _display(_first(headers, "ReferringPhysicianName")) if include_phi else PHI_HIDDEN
         ),
         "Modality": summarize_values(_values(headers, "Modality")),
-        "Input Folder": str(input_folder.resolve()),
         "Report Generated": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
     return StudyInfo(fields)

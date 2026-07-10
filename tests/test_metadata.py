@@ -28,6 +28,8 @@ def test_metadata_fields_and_privacy(synthetic_data: Path) -> None:
     infos = [extract_series_info(headers) for headers in grouped.values()]
     study = extract_study_info(scan.headers, include_phi=False, input_folder=synthetic_data)
     assert study.fields["Patient Name"] == PHI_HIDDEN
+    assert study.fields["Study UID (0020,000D)"].startswith("1.")
+    assert "Input Folder" not in study.fields
     assert {info.description for info in infos} == {
         "Synthetic T1 MPRAGE",
         "Synthetic T2 TSE Axial",

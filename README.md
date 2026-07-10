@@ -47,6 +47,47 @@ DICOMprotoPrint test_data/synthetic_mri --no-images
 DICOMprotoPrint test_data/synthetic_mri --json metadata.json
 ```
 
+The shorter `protocolprinter` executable supports both terminal and GUI use:
+
+```bash
+# Open the desktop GUI
+protocolprinter
+
+# Run directly in the terminal
+protocolprinter --input /path/to/dicom_folder --output report.pdf
+
+# The requested single-dash spelling is also accepted
+protocolprinter -input /path/to/dicom_folder -output report.pdf
+```
+
+On macOS, double-click `ProtocolPrinter.app` in the repository folder to open
+the same GUI. It has input and output path fields, a progress bar, a scrolling
+log, and a completion indicator. After a report finishes, the controls are
+re-enabled so another dataset can be processed.
+
+When an input folder is selected in the GUI, the output PDF defaults to the
+same name as the input folder, for example `Brain MRI` -> `Brain MRI.pdf`. If
+you manually choose a custom output path, the GUI keeps that custom path.
+
+Enable `Process each child folder inside selected input folder` to batch a
+parent folder containing multiple study folders. Each immediate child folder is
+processed as its own study, and PDFs are saved in the selected output folder
+using each child folder name.
+
+The GUI also has optional archive checkboxes:
+
+- `Zip input folder after successful PDF` creates a sibling archive named
+  after the processed input folder, for example `study_folder.zip`.
+- `Remove original folder after zip succeeds` deletes the original input folder
+  only after the report and ZIP archive both complete successfully. In batch
+  mode, these archive options apply to each processed child folder.
+
+After changing the Python source, refresh the code embedded in the app bundle:
+
+```bash
+python scripts/build_macos_app.py
+```
+
 Useful options:
 
 ```text
@@ -74,7 +115,6 @@ passed.
 The PDF includes:
 
 - Study and dataset information
-- Scan and preview warnings
 - A compact all-series summary table
 - Representative images and selected-slice montages
 - Per-series identification, geometry, timing, acquisition, coil, and advanced

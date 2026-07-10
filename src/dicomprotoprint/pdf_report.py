@@ -187,10 +187,6 @@ def build_pdf_report(
         _p("Study / Dataset Information", styles["Section"]),
         _table(_metadata_rows(study_info.fields, styles["Small"]), [1.72 * inch, 5.26 * inch], styles["Small"]),
     ]
-    if warnings:
-        story.extend([_p("Warnings", styles["Section"])])
-        warning_rows = [[_p(warning, styles["Small"])] for warning in warnings]
-        story.append(_table(warning_rows, [6.98 * inch], styles["Small"]))
     story.extend(
         [
             _p("Series Summary", styles["Section"]),

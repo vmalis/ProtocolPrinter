@@ -16,15 +16,34 @@ from .pdf_report import build_pdf_report
 from .previews import create_montage_preview, create_representative_preview
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(prog: str = "DICOMprotoPrint") -> argparse.ArgumentParser:
     """Create the CLI parser."""
 
     parser = argparse.ArgumentParser(
-        prog="DICOMprotoPrint",
+        prog=prog,
         description="Generate an MRI DICOM protocol summary PDF.",
     )
-    parser.add_argument("input_folder", type=Path, help="Folder recursively scanned for MR DICOM files")
-    parser.add_argument("-o", "--output", type=Path, default=Path("MRI_protocol_summary.pdf"))
+    parser.add_argument(
+        "input_folder",
+        nargs="?",
+        type=Path,
+        help="Folder recursively scanned for MR DICOM files",
+    )
+    parser.add_argument(
+        "-i",
+        "--input",
+        "-input",
+        dest="input_option",
+        type=Path,
+        help="Folder recursively scanned for MR DICOM files",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        "-output",
+        type=Path,
+        default=Path("MRI_protocol_summary.pdf"),
+    )
     parser.add_argument("--include-phi", action="store_true", help="Include patient and referrer names")
     parser.add_argument("--json", dest="json_path", type=Path, help="Optional structured metadata JSON output")
     parser.add_argument("--montage-slices", type=int, default=16, metavar="N")
@@ -55,7 +74,13 @@ def _write_json(path: Path, study, series_infos, warnings: list[str]) -> None:
 def run(arguments: argparse.Namespace) -> int:
     """Execute one report generation request and return an exit status."""
 
-    input_folder = arguments.input_folder
+    input_folder = arguments.input_option or arguments.input_folder
+    if arguments.input_option and arguments.input_folder:
+        print("error: provide the input folder either positionally or with --input, not both", file=sys.stderr)
+        return 2
+    if input_folder is None:
+        print("error: an input folder is required", file=sys.stderr)
+        return 2
     if not input_folder.is_dir():
         print(f"error: input folder does not exist or is not a directory: {input_folder}", file=sys.stderr)
         return 2

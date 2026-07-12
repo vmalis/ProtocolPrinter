@@ -4,6 +4,7 @@ set -u
 
 SCRIPT_DIR="${0:A:h}"
 RESOURCE_DIR="$(cd "$SCRIPT_DIR/../Resources" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 APP_ARCHIVE="$RESOURCE_DIR/protocolprinter.pyz"
 unset PYTHONEXECUTABLE
 unset PYTHONHOME
@@ -14,18 +15,19 @@ LOG_FILE="$LOG_DIR/ProtocolPrinter.log"
 : >"$LOG_FILE"
 
 for PYTHON in \
+  "$PROJECT_DIR/.venv/bin/python3" \
   /opt/anaconda3/bin/python3 \
   /opt/homebrew/bin/python3 \
   /usr/local/bin/python3 \
   /usr/bin/python3
 do
   if [[ -x "$PYTHON" ]] && "$PYTHON" -c \
-    "import tkinter, numpy, PIL, pydicom, reportlab" >/dev/null 2>&1
+    "import tkinter, numpy, PIL, pydicom, reportlab, openpyxl" >/dev/null 2>&1
   then
     exec "$PYTHON" "$APP_ARCHIVE" >>"$LOG_FILE" 2>&1
   fi
 done
 
 print -r -- "No compatible Python runtime was found." >>"$LOG_FILE"
-osascript -e 'display alert "ProtocolPrinter could not start" message "Install the project with: pip install -e ." as critical'
+osascript -e 'display alert "ProtocolPrinter could not start" message "Run scripts/install_protocolprinter.sh from the ProtocolPrinter project folder." as critical'
 exit 1

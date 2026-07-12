@@ -15,6 +15,26 @@ and preview failures are reported as warnings rather than fatal errors.
 
 Python 3.10 or newer is required.
 
+Recommended macOS setup:
+
+```bash
+chmod +x scripts/install_protocolprinter.sh
+./scripts/install_protocolprinter.sh
+```
+
+The installer creates a local `.venv`, installs dependencies, refreshes
+`ProtocolPrinter.app`, and links `protocolprinter` and `DICOMprotoPrint` into
+`~/.local/bin`.
+
+If Terminal cannot find `protocolprinter` after installation, add this to your
+shell profile and open a new Terminal window:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Manual editable install:
+
 ```bash
 pip install -e .
 ```
@@ -81,6 +101,13 @@ The GUI also has optional archive checkboxes:
 - `Remove original folder after zip succeeds` deletes the original input folder
   only after the report and ZIP archive both complete successfully. In batch
   mode, these archive options apply to each processed child folder.
+
+The optional spreadsheet field can create or append an `.xlsx` workbook after
+each successful report. It preserves existing columns, fills values from the
+first readable DICOM header in each study folder, parses `PigID`/`PigTP` from
+values such as `260612-YP3TP2-P9996-B-S`, and skips duplicate studies when a
+matching StudyInstanceUID is already present. Generated PDFs are added as
+openable workbook links in PDF/report columns.
 
 After changing the Python source, refresh the code embedded in the app bundle:
 

@@ -12,6 +12,7 @@ from tkinter import ttk
 from tkinter.scrolledtext import ScrolledText
 
 from .cli import main as cli_main
+from .spreadsheet import update_spreadsheet
 
 
 class _QueueWriter:
@@ -40,11 +41,15 @@ class ProtocolPrinterApp:
         self.zip_input = BooleanVar(value=False)
         self.remove_after_zip = BooleanVar(value=False)
         self.batch_mode = BooleanVar(value=False)
+        self.update_sheet = BooleanVar(value=False)
+        self.embed_pdfs = BooleanVar(value=False)
+        self.pig_study = BooleanVar(value=False)
+        self.spreadsheet_path = StringVar()
         self._auto_output_path = True
 
         root.title("ProtocolPrinter")
-        root.geometry("800x610")
-        root.minsize(680, 520)
+        root.geometry("850x700")
+        root.minsize(720, 600)
         root.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
 
@@ -65,28 +70,53 @@ class ProtocolPrinterApp:
         self.output_button.grid(
             row=1, column=2, padx=(8, 0), pady=(10, 0)
         )
+        ttk.Label(paths, text="Spreadsheet").grid(row=2, column=0, sticky="w", padx=(0, 8), pady=(10, 0))
+        self.spreadsheet_entry = ttk.Entry(paths, textvariable=self.spreadsheet_path)
+        self.spreadsheet_entry.grid(row=2, column=1, sticky="ew", pady=(10, 0))
+        self.spreadsheet_button = ttk.Button(paths, text="Browse...", command=self._choose_spreadsheet)
+        self.spreadsheet_button.grid(row=2, column=2, padx=(8, 0), pady=(10, 0))
         self.batch_checkbox = ttk.Checkbutton(
             paths,
             text="Process each child folder inside selected input folder",
             variable=self.batch_mode,
             command=self._sync_batch_mode,
         )
-        self.batch_checkbox.grid(row=2, column=1, sticky="w", pady=(12, 0))
+        self.batch_checkbox.grid(row=3, column=1, sticky="w", pady=(12, 0))
         self.zip_checkbox = ttk.Checkbutton(
             paths,
             text="Zip input folder after successful PDF",
             variable=self.zip_input,
             command=self._sync_archive_options,
         )
-        self.zip_checkbox.grid(row=3, column=1, sticky="w", pady=(6, 0))
+        self.zip_checkbox.grid(row=4, column=1, sticky="w", pady=(6, 0))
         self.remove_checkbox = ttk.Checkbutton(
             paths,
             text="Remove original folder after zip succeeds",
             variable=self.remove_after_zip,
         )
-        self.remove_checkbox.grid(row=4, column=1, sticky="w", pady=(6, 0))
+        self.remove_checkbox.grid(row=5, column=1, sticky="w", pady=(6, 0))
+        self.sheet_checkbox = ttk.Checkbutton(
+            paths,
+            text="Update spreadsheet after successful PDF",
+            variable=self.update_sheet,
+            command=self._sync_spreadsheet_options,
+        )
+        self.sheet_checkbox.grid(row=6, column=1, sticky="w", pady=(6, 0))
+        self.embed_checkbox = ttk.Checkbutton(
+            paths,
+            text="Use openable PDF links in spreadsheet",
+            variable=self.embed_pdfs,
+        )
+        self.embed_checkbox.grid(row=7, column=1, sticky="w", pady=(6, 0))
+        self.pig_study_checkbox = ttk.Checkbutton(
+            paths,
+            text="Pig Study (fill YP/TP fields)",
+            variable=self.pig_study,
+        )
+        self.pig_study_checkbox.grid(row=8, column=1, sticky="w", pady=(6, 0))
         self._sync_archive_options()
         self._sync_batch_mode()
+        self._sync_spreadsheet_options()
 
         log_frame = ttk.LabelFrame(root, text="Progress log", padding=10)
         log_frame.grid(row=1, column=0, sticky="nsew", padx=14)
@@ -130,6 +160,18 @@ class ProtocolPrinterApp:
             self.output_path.set(selected)
             self._auto_output_path = False
 
+    def _choose_spreadsheet(self) -> None:
+        selected = filedialog.asksaveasfilename(
+            title="Choose or create master spreadsheet",
+            defaultextension=".xlsx",
+            filetypes=[("Excel workbook", "*.xlsx")],
+            initialfile="masterSheet.xlsx",
+        )
+        if selected:
+            self.spreadsheet_path.set(selected)
+            self.update_sheet.set(True)
+            self._sync_spreadsheet_options()
+
     def _append_log(self, text: str) -> None:
         self.log.configure(state=NORMAL)
         self.log.insert(END, text)
@@ -145,6 +187,14 @@ class ProtocolPrinterApp:
         if not output_path.name:
             messagebox.showerror("Invalid output", "Choose an output location.")
             return
+        spreadsheet_path = Path(self.spreadsheet_path.get().strip()).expanduser()
+        if self.update_sheet.get():
+            if not spreadsheet_path.name:
+                messagebox.showerror("Invalid spreadsheet", "Choose an Excel spreadsheet path.")
+                return
+            if spreadsheet_path.suffix.lower() != ".xlsx":
+                spreadsheet_path = spreadsheet_path.with_suffix(".xlsx")
+                self.spreadsheet_path.set(str(spreadsheet_path))
         if self.batch_mode.get():
             if output_path.suffix.lower() == ".pdf":
                 messagebox.showerror("Invalid batch output", "Choose an output folder, not a PDF file, for batch mode.")
@@ -184,6 +234,10 @@ class ProtocolPrinterApp:
         self.zip_checkbox.configure(state=DISABLED)
         self.remove_checkbox.configure(state=DISABLED)
         self.batch_checkbox.configure(state=DISABLED)
+        self.sheet_checkbox.configure(state=DISABLED)
+        self.embed_checkbox.configure(state=DISABLED)
+        self.pig_study_checkbox.configure(state=DISABLED)
+        self.spreadsheet_button.configure(state=DISABLED)
         self.indicator.configure(text="Working...", foreground="#B26A00")
         self.progress.start(12)
         if self.batch_mode.get():
@@ -197,6 +251,10 @@ class ProtocolPrinterApp:
             self._append_log(f"Zip after report: {target_text}\n")
             if self.remove_after_zip.get():
                 self._append_log("Remove original folder after zip: enabled\n")
+        if self.update_sheet.get():
+            self._append_log(f"Spreadsheet update: {spreadsheet_path}\n")
+            if self.pig_study.get():
+                self._append_log("Pig Study fields: enabled\n")
         worker = threading.Thread(
             target=self._run_report,
             args=(
@@ -206,6 +264,9 @@ class ProtocolPrinterApp:
                 self.remove_after_zip.get(),
                 self.batch_mode.get(),
                 studies,
+                spreadsheet_path if self.update_sheet.get() else None,
+                self.embed_pdfs.get(),
+                self.pig_study.get(),
             ),
             daemon=True,
         )
@@ -219,16 +280,29 @@ class ProtocolPrinterApp:
         remove_after_zip: bool = False,
         batch_mode: bool = False,
         studies: list[Path] | None = None,
+        spreadsheet_path: Path | None = None,
+        embed_pdfs: bool = False,
+        pig_study: bool = False,
     ) -> None:
         writer = _QueueWriter(self.events)
         try:
             if batch_mode:
                 if studies is None:
                     studies = discover_batch_folders(input_folder)
-                status = self._run_batch_reports(studies, output_pdf, zip_input, remove_after_zip, writer)
+                status = self._run_batch_reports(
+                    studies,
+                    output_pdf,
+                    zip_input,
+                    remove_after_zip,
+                    writer,
+                    spreadsheet_path,
+                    embed_pdfs,
+                    pig_study,
+                )
             else:
                 status = run_single_report(input_folder, output_pdf, writer)
                 if status == 0:
+                    handle_spreadsheet_update(input_folder, output_pdf, spreadsheet_path, embed_pdfs, pig_study, writer)
                     handle_archive_options(input_folder, zip_input, remove_after_zip, writer)
         except Exception as exc:
             writer.write(f"Unexpected error: {exc}\n")
@@ -242,6 +316,9 @@ class ProtocolPrinterApp:
         zip_input: bool,
         remove_after_zip: bool,
         writer: _QueueWriter,
+        spreadsheet_path: Path | None,
+        embed_pdfs: bool,
+        pig_study: bool,
     ) -> int:
         failures = 0
         for index, study_folder in enumerate(studies, start=1):
@@ -250,6 +327,7 @@ class ProtocolPrinterApp:
             status = run_single_report(study_folder, output_pdf, writer)
             if status == 0:
                 writer.write(f"[{index}/{len(studies)}] Done: {output_pdf}\n")
+                handle_spreadsheet_update(study_folder, output_pdf, spreadsheet_path, embed_pdfs, pig_study, writer)
                 handle_archive_options(study_folder, zip_input, remove_after_zip, writer)
             else:
                 failures += 1
@@ -272,8 +350,12 @@ class ProtocolPrinterApp:
                     self.generate_button.configure(state=NORMAL)
                     self.zip_checkbox.configure(state=NORMAL)
                     self.batch_checkbox.configure(state=NORMAL)
+                    self.sheet_checkbox.configure(state=NORMAL)
+                    self.spreadsheet_button.configure(state=NORMAL)
+                    self.pig_study_checkbox.configure(state=NORMAL)
                     self._sync_batch_mode()
                     self._sync_archive_options()
+                    self._sync_spreadsheet_options()
                     if status == 0:
                         self.indicator.configure(text="Done", foreground="#16833B")
                         if batch_mode:
@@ -293,6 +375,16 @@ class ProtocolPrinterApp:
         else:
             self.remove_after_zip.set(False)
             self.remove_checkbox.configure(state=DISABLED)
+
+    def _sync_spreadsheet_options(self) -> None:
+        if self.update_sheet.get():
+            self.embed_checkbox.configure(state=NORMAL)
+            self.pig_study_checkbox.configure(state=NORMAL)
+        else:
+            self.embed_pdfs.set(False)
+            self.pig_study.set(False)
+            self.embed_checkbox.configure(state=DISABLED)
+            self.pig_study_checkbox.configure(state=DISABLED)
 
     def _sync_batch_mode(self) -> None:
         if self.batch_mode.get():
@@ -344,6 +436,8 @@ def discover_batch_folders(parent_folder: Path, exclude: Path | None = None) -> 
         if not path.is_dir():
             continue
         if excluded is not None and path.resolve() == excluded:
+            continue
+        if archive_path_for_folder(path).exists():
             continue
         folders.append(path)
     return sorted(folders)
@@ -408,6 +502,31 @@ def handle_archive_options(
     if remove_after_zip:
         remove_original_folder(input_folder)
         writer.write(f"Removed original folder {input_folder}\n")
+
+
+def handle_spreadsheet_update(
+    input_folder: Path,
+    output_pdf: Path,
+    spreadsheet_path: Path | None,
+    embed_pdfs: bool,
+    pig_study: bool,
+    writer: _QueueWriter,
+) -> None:
+    """Append one successful study to the selected spreadsheet."""
+
+    if spreadsheet_path is None:
+        return
+    result = update_spreadsheet(
+        spreadsheet_path,
+        [(input_folder, output_pdf)],
+        embed_pdfs=embed_pdfs,
+        pig_study=pig_study,
+    )
+    writer.write(
+        "Spreadsheet update: "
+        f"{result.appended} appended, {result.skipped_existing} duplicate skipped, "
+        f"{result.skipped_no_header} missing-DICOM skipped\n"
+    )
 
 
 def launch_gui() -> None:

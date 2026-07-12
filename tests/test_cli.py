@@ -179,9 +179,10 @@ def test_batch_helpers(tmp_path: Path) -> None:
     (parent / "Study A").mkdir()
     output_folder = parent / "reports"
     output_folder.mkdir()
+    (parent / "Study B.zip").write_bytes(b"already zipped")
     (parent / "notes.txt").write_text("ignore", encoding="utf-8")
     assert default_batch_output_folder(parent) == parent
-    assert discover_batch_folders(parent, exclude=output_folder) == [parent / "Study A", parent / "Study B"]
+    assert discover_batch_folders(parent, exclude=output_folder) == [parent / "Study A"]
 
 
 def test_gui_archive_options_run_after_success(monkeypatch, tmp_path: Path) -> None:

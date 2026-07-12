@@ -1,0 +1,236 @@
+\documentclass[11pt,oneside]{article}
+
+\usepackage[a4paper,margin=0.82in,headheight=16pt,headsep=16pt,footskip=28pt]{geometry}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \setmainfont{CMU Serif}
+  \setsansfont{CMU Sans Serif}
+  \setmonofont{CMU Typewriter Text}
+\fi
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{bookmark}
+
+\definecolor{ProtocolBlack}{HTML}{181818}
+\definecolor{ProtocolGray}{HTML}{4A4A4A}
+\definecolor{ProtocolBlue}{HTML}{1F77B4}
+\definecolor{ProtocolTeal}{HTML}{178C8C}
+\definecolor{ProtocolLine}{HTML}{D8D8D8}
+
+\hypersetup{
+  pdftitle={ProtocolPrinter},
+  pdfauthor={Vadim Malis},
+  pdfsubject={DICOM protocol PDF reporting and master spreadsheet generation},
+  bookmarksopen=true,
+  colorlinks=true,
+  linkcolor=ProtocolBlue,
+  urlcolor=ProtocolBlue,
+  citecolor=ProtocolBlue
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small ProtocolPrinter}
+\rhead{\small DICOM Protocol Reports}
+\cfoot{\small \thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0.35pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\raggedright}{\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\raggedright}{\thesubsection}{0.6em}{}
+\setlist[itemize]{leftmargin=1.2em,itemsep=0.28em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.4em,itemsep=0.28em,topsep=0.3em}
+\lstdefinestyle{protocolbash}{
+  basicstyle=\small\ttfamily,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{ProtocolLine},
+  backgroundcolor=\color{black!3},
+  columns=fullflexible
+}
+
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\ProtocolPrinter}{\textsc{ProtocolPrinter}}
+\setcounter{tocdepth}{2}
+
+\begin{document}
+
+\begin{center}
+\vspace*{0.25cm}
+{\Huge\bfseries ProtocolPrinter\par}
+\vspace{0.35cm}
+{\Large DICOM Protocol PDF Reports and Study Tracking\par}
+\vspace{0.45cm}
+\rule{0.82\textwidth}{0.6pt}\par
+\vspace{0.45cm}
+{\large Lightweight reporting tool for MRI study folders\par}
+\vspace{0.35cm}
+{\large Vadim Malis \quad July 2026\par}
+\vspace{0.35cm}
+\end{center}
+
+\pdfbookmark[1]{Contents}{contents}
+\tableofcontents
+\clearpage
+
+\section{Overview}
+
+\ProtocolPrinter{} is a desktop and command-line utility for converting DICOM study folders into clean protocol documentation. It reads the first available DICOM image from each study, extracts relevant acquisition metadata, generates a formatted PDF protocol report, and can update a master spreadsheet used to track studies over time.
+
+The program is designed for routine MRI study archiving: a user selects an input study folder, chooses where outputs should be written, and runs the report. For larger imports, the same workflow can process each child folder inside a selected parent folder.
+
+\section{Main Functions}
+
+\begin{itemize}
+  \item \textbf{PDF protocol report:} creates a readable protocol summary with study details, series information, acquisition parameters, matrix sizes, clickable series navigation, and footer attribution.
+  \item \textbf{Batch processing:} optionally treats every child folder inside the selected input folder as a separate study.
+  \item \textbf{Master spreadsheet update:} appends one row per unique study, using the existing master sheet columns and skipping studies already present by Study UID.
+  \item \textbf{Study identifiers:} when the Pig Study option is enabled, extracts Pig ID and Pig time point when encoded in Patient ID or Patient Name, including baseline as TP1 and 72-hour variants as TP2.
+  \item \textbf{Portable links:} writes relative links to the generated PDF report and DICOM zip archive so the output folder can be moved together, including to external storage.
+  \item \textbf{Archiving:} can zip the original DICOM study folder after a successful PDF run and optionally remove the original folder after the zip archive is verified.
+\end{itemize}
+
+\section{Report PDF Navigation}
+
+Generated ProtocolPrinter reports keep the visible navigation inside the existing \textit{Series Summary} table. No extra visible table of contents is inserted into the report body.
+
+The preview thumbnail cell, series number, and series description in the \textit{Series Summary} table are hyperlinks to the corresponding detailed series section. PDF viewers that show a sidebar outline also display one bookmark per series, making it possible to navigate either from the visible summary table or from the viewer's table-of-contents panel.
+
+\section{How To Run}
+
+The graphical application opens with two main path fields: the input folder and the output folder. Optional checkboxes control batch processing, zip creation, removal of original folders after successful zip creation, and spreadsheet generation. The progress area shows status messages during processing and reports completion when the run is done.
+
+The command-line interface supports the same workflow. Running \code{protocolprinter} opens the graphical interface. Reports can also be generated directly from the terminal:
+
+\begin{quote}
+\small\ttfamily
+protocolprinter --input path --output path\\
+DICOMprotoPrint --input path --output path
+\end{quote}
+
+\section{Requirements And Installation}
+
+\ProtocolPrinter{} is a Python application wrapped in a small macOS app launcher. The app bundle contains the ProtocolPrinter code, but the computer still needs a compatible Python runtime and the Python packages used for DICOM reading, image handling, PDF generation, and spreadsheet writing.
+
+\subsection*{Requirements}
+\begin{itemize}
+  \item macOS with Python 3.10 or newer.
+  \item Python packages: \code{numpy}, \code{Pillow}, \code{pydicom}, \code{openpyxl}, and \code{reportlab}.
+  \item Tkinter, which is included with most macOS Python distributions and is used for the graphical interface.
+\end{itemize}
+
+\subsection*{Simple Install}
+
+From the ProtocolPrinter project folder, run:
+
+\begin{lstlisting}[style=protocolbash]
+chmod +x scripts/install_protocolprinter.sh
+./scripts/install_protocolprinter.sh
+\end{lstlisting}
+
+The installer creates a local \code{.venv} environment, installs ProtocolPrinter and its dependencies, refreshes the app bundle, and links the terminal commands into the user's local bin folder. After installation, double-click the app to open the GUI, or run \code{protocolprinter} in Terminal.
+
+If Terminal cannot find \code{protocolprinter}, add this line to the shell profile and open a new Terminal window:
+
+\begin{lstlisting}[style=protocolbash]
+export PATH="$HOME/.local/bin:$PATH"
+\end{lstlisting}
+
+\clearpage
+\section{GUI Workflow Screenshots}
+
+\subsection*{Opening State}
+\begin{figure}[H]
+\centering
+\IfFileExists{images/gui_empty.png}{%
+  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{images/gui_empty.png}
+}{%
+  \fbox{%
+    \parbox[c][0.50\textheight][c]{0.9\textwidth}{%
+      \centering
+      \textbf{Opening GUI screenshot pending}\\[0.5em]
+      Expected file: \code{gui_empty.png}\\
+      This figure should show the initial ProtocolPrinter window before processing starts.
+    }%
+  }%
+}
+\caption{ProtocolPrinter opening state before selecting or processing a study.}
+\end{figure}
+
+\clearpage
+\subsection*{Configured And Processing}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{images/gui_filled_working.png}
+\caption{ProtocolPrinter configured for a batch pig study while processing is in progress.}
+\end{figure}
+
+\clearpage
+\subsection*{Finished Run}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.76\textheight,keepaspectratio]{images/gui_finished.png}
+\caption{ProtocolPrinter after successful batch processing, spreadsheet update, zip creation, and original-folder cleanup.}
+\end{figure}
+
+\clearpage
+
+\section{Spreadsheet Output}
+
+The spreadsheet row is populated from DICOM header fields whenever possible. Acquisition date and time are used for sorting, and duplicate studies are skipped using Study UID. The \textit{SCAN ID} field stores the archive name without the \code{.zip} extension, while the archive link column displays \textit{Open DICOM.zip} and points to the matching zip file.
+
+The \textit{Archive} and \textit{Protocol} columns are real Excel hyperlinks. The archive hyperlink opens the matching DICOM zip file, and the protocol hyperlink opens the generated PDF report. PDF and zip links are stored relative to the spreadsheet location when possible. This keeps the master sheet useful when the output folder is moved as a complete package, for example onto a USB drive.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth,height=0.24\textheight,keepaspectratio]{images/mastersheet_example.png}
+\caption{Example MasterSheet populated by ProtocolPrinter. Each row corresponds to one unique study, sorted by acquisition date and time, with relative hyperlinks to the generated DICOM zip archive and protocol PDF.}
+\end{figure}
+
+\subsection*{MasterSheet Columns}
+
+When ProtocolPrinter creates a new master spreadsheet, it uses the same columns as the provided MasterSheet template. If an existing spreadsheet is selected, its existing columns are preserved and new rows are appended only for studies that are not already present.
+
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}}
+\toprule
+\textbf{Column} & \textbf{Value written by ProtocolPrinter} \\
+\midrule
+Acqusition date & Study date from the DICOM header, formatted as month.day.year. The spelling matches the original MasterSheet column. \\
+Acquisition time & Study time from the DICOM header, formatted as hour:minute when available. \\
+PIG ID & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches Patient ID and Patient Name for a YP value. \\
+PIG TP & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches for TP values, treats baseline as TP1, and treats 72-hour labels as TP2. \\
+PIG ID & Preserved second PIG ID column from the template. ProtocolPrinter leaves this duplicate column blank for manual use. \\
+SCAN ID & Zip archive base name without the \code{.zip} extension. \\
+Patient ID (MANUAL FIELD) & Patient ID from the first readable DICOM header. \\
+Study UID & DICOM Study Instance UID, tag \code{(0020,000D)}, used to skip duplicate studies. \\
+Archive & Clickable relative link displayed as \textit{Open DICOM.zip}. It points to the matching DICOM zip archive. \\
+Protocol & Clickable relative link to the generated PDF protocol report, displayed as \textit{Open PDF} when openable PDF links are enabled. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Additional columns in an existing spreadsheet are left in place. When a column name matches a DICOM keyword or tag pattern, ProtocolPrinter attempts to populate it from the first readable DICOM header for that study.
+
+\section{Data Handling}
+
+\ProtocolPrinter{} reads DICOM metadata locally and writes outputs to the selected destination. The report, spreadsheet, and optional zip archive remain on the user's machine or chosen storage device. Removing original folders is only performed after successful zip creation and is intended for workflows where the zip archive becomes the preserved DICOM source.
+
+\end{document}

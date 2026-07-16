@@ -101,7 +101,7 @@ The program is designed for routine MRI study archiving: a user selects an input
   \item \textbf{PDF protocol report:} creates a readable protocol summary with study details, series information, acquisition parameters, matrix sizes, clickable series navigation, and footer attribution.
   \item \textbf{Batch processing:} optionally treats every child folder inside the selected input folder as a separate study.
   \item \textbf{Master spreadsheet update:} appends one row per unique study, using the existing master sheet columns and skipping studies already present by Study UID.
-  \item \textbf{Study identifiers:} when the Pig Study option is enabled, extracts Pig ID and Pig time point when encoded in Patient ID or Patient Name, including baseline as TP1 and 72-hour variants as TP2.
+  \item \textbf{Study identifiers:} when the Pig Study option is enabled, extracts normalized Pig ID, Pig TP, and Time Point values when encoded in Patient ID or Patient Name. The expected convention is TP01 for Baseline, TP02 for 72hr, TP03 for 30 days, TP04 for 60 days, and TP05 for 90 days.
   \item \textbf{Portable links:} writes relative links to the generated PDF report and DICOM zip archive so the output folder can be moved together, including to external storage.
   \item \textbf{Archiving:} can zip the original DICOM study folder after a successful PDF run and optionally remove the original folder after the zip archive is verified.
 \end{itemize}
@@ -215,9 +215,9 @@ When ProtocolPrinter creates a new master spreadsheet, it uses the same columns 
 \midrule
 Acqusition date & Study date from the DICOM header, formatted as month.day.year. The spelling matches the original MasterSheet column. \\
 Acquisition time & Study time from the DICOM header, formatted as hour:minute when available. \\
-PIG ID & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches Patient ID and Patient Name for a YP value. \\
-PIG TP & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches for TP values, treats baseline as TP1, and treats 72-hour labels as TP2. \\
-PIG ID & Preserved second PIG ID column from the template. ProtocolPrinter leaves this duplicate column blank for manual use. \\
+PIG ID & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches Patient ID and Patient Name for a YP value and normalizes one-digit values, for example YP9 becomes YP09. \\
+PIG TP & Filled only when the \textit{Pig Study} option is checked. ProtocolPrinter searches for TP values and normalizes one-digit values, for example TP5 becomes TP05. \\
+Time Point & Human-readable time point inferred from PIG TP or text labels: TP01 is Baseline, TP02 is 72hr, TP03 is 30 days, TP04 is 60 days, and TP05 is 90 days. \\
 SCAN ID & Zip archive base name without the \code{.zip} extension. \\
 Patient ID (MANUAL FIELD) & Patient ID from the first readable DICOM header. \\
 Study UID & DICOM Study Instance UID, tag \code{(0020,000D)}, used to skip duplicate studies. \\

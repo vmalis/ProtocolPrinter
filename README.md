@@ -104,10 +104,13 @@ The GUI also has optional archive checkboxes:
 
 The optional spreadsheet field can create or append an `.xlsx` workbook after
 each successful report. It preserves existing columns, fills values from the
-first readable DICOM header in each study folder, parses `PigID`/`PigTP` from
-values such as `260612-YP3TP2-P9996-B-S`, and skips duplicate studies when a
-matching StudyInstanceUID is already present. Generated PDFs are added as
-openable workbook links in PDF/report columns.
+first readable DICOM header in each study folder, and skips duplicate studies
+when a matching StudyInstanceUID is already present. When `Pig Study` is
+enabled, it parses and normalizes `PIG ID`, `PIG TP`, and `Time Point` values:
+for example `YP9TP5` becomes `YP09`, `TP05`, and `90 days`. Baseline is
+`TP01`, 72hr is `TP02`, 30 days is `TP03`, 60 days is `TP04`, and 90 days is
+`TP05`. Generated PDFs are added as openable workbook links in PDF/report
+columns.
 
 After changing the Python source, refresh the code embedded in the app bundle:
 

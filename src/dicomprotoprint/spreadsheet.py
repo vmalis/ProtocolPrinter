@@ -24,7 +24,7 @@ DEFAULT_HEADERS = [
     "Acquisition time",
     "PIG ID",
     "PIG TP",
-    "PIG ID",
+    "Time Point",
     "SCAN ID",
     "Patient ID (MANUAL FIELD)",
     "Study UID",
@@ -44,10 +44,18 @@ PDF_HEADERS = {
 }
 FOLDER_HEADERS = {"folder", "folderpath", "inputfolder", "studypath", "studyfolder"}
 ZIP_HEADERS = {"zip", "zippath", "archive", "archivepath"}
-PIG_ID_PATTERN = re.compile(r"YP[\w-]*?\d+", re.IGNORECASE)
-PIG_TP_PATTERN = re.compile(r"TP[\w-]*?\d+", re.IGNORECASE)
-BASELINE_PATTERN = re.compile(r"baseline", re.IGNORECASE)
-SEVENTY_TWO_HOUR_PATTERN = re.compile(r"72\s*hrs?", re.IGNORECASE)
+PIG_ID_PATTERN = re.compile(r"YP\s*[-_]*\s*0*(\d{1,3})", re.IGNORECASE)
+PIG_TP_PATTERN = re.compile(r"TP\s*[-_]*\s*0*(\d{1,3})", re.IGNORECASE)
+TIME_POINT_LABELS = {
+    1: "Baseline",
+    2: "72hr",
+    3: "30 days",
+    4: "60 days",
+    5: "90 days",
+}
+HOUR_WORDS = ("h", "hr", "hrs", "hour", "hours")
+DAY_WORDS = ("d", "day", "days")
+BASELINE_WORDS = ("baseline", "basline")
 
 
 @dataclass(slots=True)
@@ -79,10 +87,10 @@ def update_spreadsheet(
         for cell in sheet[1]:
             cell.font = Font(bold=True)
 
-    headers = _headers(sheet)
-    if not headers:
+    if not _headers(sheet):
         sheet.append(DEFAULT_HEADERS)
-        headers = _headers(sheet)
+    _ensure_time_point_header(sheet)
+    headers = _headers(sheet)
     existing_keys = _existing_keys(sheet, headers)
     result = SpreadsheetUpdateResult()
     for study_folder, pdf_path in studies:
@@ -129,7 +137,7 @@ def row_for_dataset(
 ) -> list[Any]:
     """Create a row matching an arbitrary master sheet header list."""
 
-    pig_id, pig_tp = parse_pig_fields(dataset) if pig_study else ("", "")
+    pig_id, pig_tp, time_point = parse_pig_fields(dataset) if pig_study else ("", "", "")
     values = []
     pig_id_column_seen = 0
     for header in headers:
@@ -145,6 +153,8 @@ def row_for_dataset(
             values.append(pig_id if pig_id_column_seen == 1 else "")
         elif normalized == "pigtp":
             values.append(pig_tp)
+        elif normalized == "timepoint":
+            values.append(time_point)
         elif normalized in PDF_HEADERS:
             values.append(pdf_path.name)
         elif normalized == "scanid":
@@ -160,25 +170,92 @@ def row_for_dataset(
     return values
 
 
-def parse_pig_fields(dataset: Dataset) -> tuple[str, str]:
-    """Extract PigID and PigTP from PatientID/PatientName when encoded there."""
+def parse_pig_fields(dataset: Dataset) -> tuple[str, str, str]:
+    """Extract normalized PigID, PigTP, and time point labels when encoded."""
 
     candidates = [getattr(dataset, "PatientID", ""), getattr(dataset, "PatientName", "")]
     pig_id = ""
     pig_tp = ""
+    time_point = ""
     for candidate in candidates:
         text = str(candidate)
         if not pig_id and (match := PIG_ID_PATTERN.search(text)):
-            pig_id = match.group(0).upper()
+            pig_id = _format_pig_id(match.group(1))
         if not pig_tp and (match := PIG_TP_PATTERN.search(text)):
-            pig_tp = match.group(0).upper()
-        if not pig_tp and BASELINE_PATTERN.search(text):
-            pig_tp = "TP1"
-        if not pig_tp and SEVENTY_TWO_HOUR_PATTERN.search(text):
-            pig_tp = "TP2"
+            pig_tp, time_point = _format_pig_tp(match.group(1))
+        if not pig_tp:
+            inferred = _infer_time_point(text)
+            if inferred is not None:
+                pig_tp, time_point = _format_pig_tp(str(inferred))
         if pig_id and pig_tp:
             break
-    return pig_id, pig_tp
+    return pig_id, pig_tp, time_point
+
+
+def _format_pig_id(value: str) -> str:
+    number = int(value)
+    return f"YP{number:02d}" if number < 100 else f"YP{number}"
+
+
+def _format_pig_tp(value: str) -> tuple[str, str]:
+    number = int(value)
+    pig_tp = f"TP{number:02d}" if number < 100 else f"TP{number}"
+    return pig_tp, TIME_POINT_LABELS.get(number, "")
+
+
+def _infer_time_point(text: str) -> int | None:
+    compact = re.sub(r"[^a-z0-9]", "", text.lower())
+    if any(_token_like(token, BASELINE_WORDS, max_distance=2) for token in _letter_tokens(text)):
+        return 1
+    if _number_has_label(compact, "72", HOUR_WORDS, max_distance=2):
+        return 2
+    for number, days in ((3, "30"), (4, "60"), (5, "90")):
+        if _number_has_label(compact, days, DAY_WORDS, max_distance=1):
+            return number
+    return None
+
+
+def _letter_tokens(text: str) -> list[str]:
+    return [token.lower() for token in re.findall(r"[A-Za-z]+", text)]
+
+
+def _number_has_label(compact_text: str, number: str, labels: tuple[str, ...], max_distance: int) -> bool:
+    for match in re.finditer(re.escape(number), compact_text):
+        suffix = compact_text[match.end() :]
+        label = re.match(r"[a-z]+", suffix)
+        if not label:
+            continue
+        token = label.group(0)
+        for length in range(1, min(len(token), max(len(item) for item in labels) + max_distance) + 1):
+            if _token_like(token[:length], labels, max_distance):
+                return True
+    return False
+
+
+def _token_like(token: str, expected: tuple[str, ...], max_distance: int) -> bool:
+    return any(_levenshtein_at_most(token, value, max_distance) for value in expected)
+
+
+def _levenshtein_at_most(left: str, right: str, limit: int) -> bool:
+    if abs(len(left) - len(right)) > limit:
+        return False
+    previous = list(range(len(right) + 1))
+    for row_index, left_char in enumerate(left, start=1):
+        current = [row_index]
+        row_min = row_index
+        for column_index, right_char in enumerate(right, start=1):
+            cost = 0 if left_char == right_char else 1
+            value = min(
+                current[column_index - 1] + 1,
+                previous[column_index] + 1,
+                previous[column_index - 1] + cost,
+            )
+            current.append(value)
+            row_min = min(row_min, value)
+        if row_min > limit:
+            return False
+        previous = current
+    return previous[-1] <= limit
 
 
 def unique_key(headers: list[str], row_values: list[Any]) -> tuple[str, ...] | None:
@@ -202,6 +279,25 @@ def unique_key(headers: list[str], row_values: list[Any]) -> tuple[str, ...] | N
 
 def _headers(sheet: Worksheet) -> list[str]:
     return [str(cell.value).strip() for cell in sheet[1] if cell.value not in (None, "")]
+
+
+def _ensure_time_point_header(sheet: Worksheet) -> None:
+    """Update older master sheets from duplicate PIG ID to Time Point."""
+
+    headers = _headers(sheet)
+    normalized = [_normalize(header) for header in headers]
+    if not headers or "timepoint" in normalized:
+        return
+    for index in range(len(normalized) - 2):
+        if normalized[index : index + 3] == ["pigid", "pigtp", "pigid"]:
+            sheet.cell(row=1, column=index + 3).value = "Time Point"
+            sheet.cell(row=1, column=index + 3).font = Font(bold=True)
+            return
+    if "pigtp" in normalized:
+        insert_at = normalized.index("pigtp") + 2
+        sheet.insert_cols(insert_at)
+        sheet.cell(row=1, column=insert_at).value = "Time Point"
+        sheet.cell(row=1, column=insert_at).font = Font(bold=True)
 
 
 def _existing_keys(sheet: Worksheet, headers: list[str]) -> set[tuple[str, ...]]:
